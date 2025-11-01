@@ -6,13 +6,13 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
-public class CountryDto {
+public  class CountryInfoDTO {
     private Long id;
-    private String code;
     private String name;
-    private CurrencyDTO currency;
+    private String code;
     private boolean active;
+    private String phoneCode;
 }

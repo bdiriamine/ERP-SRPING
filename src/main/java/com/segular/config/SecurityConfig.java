@@ -82,6 +82,7 @@ public class SecurityConfig {
     // User endpoints (require authentication)
     private static final String[] USER_ENDPOINTS = {
             "/api/users/**",
+            "/api/currencies/**",
             "/api/profile/**",
             "/api/addresses/**",
             "/api/orders/**",
@@ -103,9 +104,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(SWAGGER_WHITELIST).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        .requestMatchers(ADMIN_ENDPOINTS).permitAll()
-                        .requestMatchers(USER_ENDPOINTS).permitAll()
-                        .anyRequest().permitAll()
+                        .requestMatchers(ADMIN_ENDPOINTS).hasRole("ADMIN")
+                        .requestMatchers(USER_ENDPOINTS).authenticated()
+                        .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)

@@ -1,9 +1,13 @@
 package com.segular.entities.shipping;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.segular.entities.sales.Order;
-import lombok.*;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -16,37 +20,45 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "id")
 public class ShippingMethod {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false, length = 50)
-    private String code;
-
-    @Column(nullable = false, length = 100)
+    @Column(length = 100, nullable = false)
     private String name;
 
-    @Column(length = 500)
+    @Column(length = 50, nullable = false, unique = true)
+    private String code;
+
+    @Column(length = 255)
     private String description;
 
-    @Column(name = "estimated_days")
-    private Integer estimatedDays;
+    @Column(name = "base_cost", precision = 15, scale = 2) // Renamed from baseCost to base_cost for consistency
+    private BigDecimal baseCost;
 
-    @Column(precision = 10, scale = 2)
+    @Column(name = "estimated_days_min")
+    private Integer estimatedDaysMin;
+
+    @Column(name = "estimated_days_max")
+    private Integer estimatedDaysMax;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "shipping_method_zones",
+            joinColumns = @JoinColumn(name = "shipping_method_id"),
+            inverseJoinColumns = @JoinColumn(name = "shipping_zone_id")
+    )
     @Builder.Default
-    private BigDecimal cost = BigDecimal.ZERO;
-
-    @Builder.Default
-    private Boolean active = true;
-
+    private Set<ShippingZone> shippingZones = new HashSet<>();
 
     @OneToMany(mappedBy = "shippingMethod", fetch = FetchType.LAZY)
     @Builder.Default
-    @JsonIgnore
     private Set<Order> orders = new HashSet<>();
+
+    @Builder.Default
+    private boolean active = true;
 
     @Column(name = "created_at", updatable = false)
     @Builder.Default
@@ -56,53 +68,49 @@ public class ShippingMethod {
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
 
-    @PrePersist
-    protected void onCreate() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
+    @PreUpdate
+    protected void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
 
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
+    // FIXED: Add getCost() method
+    public BigDecimal getCost() {
+        return baseCost != null ? baseCost : BigDecimal.ZERO;
     }
 
-
-    public boolean isAvailable() {
-        return Boolean.TRUE.equals(active);
+    // Alternative method name for consistency
+    public BigDecimal getBaseCost() {
+        return getCost();
     }
 
-    public BigDecimal calculateShippingCost(int quantity) {
-        return cost.multiply(BigDecimal.valueOf(quantity));
+    // Helper methods
+    public void addShippingZone(ShippingZone shippingZone) {
+        shippingZones.add(shippingZone);
+        shippingZone.getShippingMethods().add(this);
     }
 
-
-    public ShippingMethod(String code, String name, BigDecimal cost) {
-        this.code = code;
-        this.name = name;
-        this.cost = cost;
+    public void removeShippingZone(ShippingZone shippingZone) {
+        shippingZones.remove(shippingZone);
+        shippingZone.getShippingMethods().remove(this);
     }
 
-
-    public ShippingMethod(String code, String name, String description, BigDecimal cost, Integer estimatedDays) {
-        this.code = code;
-        this.name = name;
-        this.description = description;
-        this.cost = cost;
-        this.estimatedDays = estimatedDays;
+    public String getEstimatedDelivery() {
+        if (estimatedDaysMin != null && estimatedDaysMax != null) {
+            return estimatedDaysMin + "-" + estimatedDaysMax + " days";
+        } else if (estimatedDaysMin != null) {
+            return estimatedDaysMin + "+ days";
+        }
+        return "Not specified";
     }
 
-    @Override
-    public String toString() {
-        return "ShippingMethod{" +
-                "id=" + id +
-                ", code='" + code + '\'' +
-                ", name='" + name + '\'' +
-                ", cost=" + cost +
-                ", estimatedDays=" + estimatedDays +
-                ", active=" + active +
-                '}';
+    // Business logic methods
+    public boolean isAvailableForZone(String zoneCode) {
+        return shippingZones.stream()
+                .anyMatch(zone -> zone.getCode().equals(zoneCode) && zone.isActive());
+    }
+
+    public boolean supportsInternational() {
+        return shippingZones.stream()
+                .anyMatch(zone -> zone.getCountries().size() > 1);
     }
 }

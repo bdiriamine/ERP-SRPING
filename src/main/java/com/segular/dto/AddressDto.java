@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
+import java.time.LocalDateTime;
+import java.util.Set;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -57,4 +60,21 @@ public class AddressDto {
 
     @Schema(description = "User ID who owns this address")
     private Long userId;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class WarehouseDTO {
+        private Long id;
+        private String name;
+        private String code;
+        private AddressDto address;
+        private Long countryId;
+        private String countryName;
+        private Set<Long> stockIds;
+        private Set<Long> orderIds;
+        private boolean active;
+        private LocalDateTime createdAt;
+    }
 }

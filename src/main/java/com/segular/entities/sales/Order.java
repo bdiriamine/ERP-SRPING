@@ -2,6 +2,7 @@ package com.segular.entities.sales;
 
 import com.segular.entities.core.User;
 import com.segular.entities.inventory.Supplier;
+import com.segular.entities.inventory.Warehouse;
 import com.segular.entities.shipping.ShippingMethod;
 import lombok.Getter;
 import lombok.Setter;
@@ -70,6 +71,11 @@ public class Order {
 
     @Column(name = "total_amount", precision = 15, scale = 2)
     private BigDecimal totalAmount = BigDecimal.ZERO;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "warehouse_id")
+    private Warehouse warehouse;
+
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "shipping_method_id")

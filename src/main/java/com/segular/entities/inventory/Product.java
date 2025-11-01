@@ -1,30 +1,19 @@
 package com.segular.entities.inventory;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
-
 import com.segular.entities.sales.OrderItem;
+import com.segular.entities.sales.InvoiceItem;
 import com.segular.entities.core.Tax;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "products")
@@ -37,7 +26,7 @@ public class Product {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id; // Changed from long to Long
 
     @Column(length = 100, nullable = false)
     private String name;
@@ -48,20 +37,31 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // Relationships from ERD
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id")
+    private Supplier supplier;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unit_id")
     private Unit unit;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tax_id")
+    private Tax tax;
+
+    // Pricing fields
     @Column(name = "purchase_price", precision = 15, scale = 2)
     private BigDecimal purchasePrice;
 
     @Column(name = "sale_price", precision = 15, scale = 2)
     private BigDecimal salePrice;
 
+    // Stock management fields
     @Column(name = "current_stock", precision = 15, scale = 3)
     @Builder.Default
     private BigDecimal currentStock = BigDecimal.ZERO;
@@ -85,7 +85,20 @@ public class Product {
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
 
-    // Missing relationships from your original entity
+    // Relationships from ERD
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @Builder.Default
+    private Set<OrderItem> orderItems = new HashSet<>();
+
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @Builder.Default
+    private Set<Stock> stocks = new HashSet<>();
+
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
+    @Builder.Default
+    private Set<InvoiceItem> invoiceItems = new HashSet<>();
+
+    // Additional tax relationship (many-to-many for multiple taxes)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "product_taxes",
@@ -94,10 +107,6 @@ public class Product {
     )
     @Builder.Default
     private Set<Tax> taxes = new HashSet<>();
-
-    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY)
-    @Builder.Default
-    private Set<OrderItem> orderItems = new HashSet<>();
 
     @PreUpdate
     public void preUpdate() {
@@ -151,7 +160,7 @@ public class Product {
         }
     }
 
-    // Utility methods for tax management
+    // Utility methods for relationship management
     public void addTax(Tax tax) {
         if (taxes == null) {
             taxes = new HashSet<>();
@@ -165,12 +174,115 @@ public class Product {
         }
     }
 
+    public void addOrderItem(OrderItem orderItem) {
+        if (orderItems == null) {
+            orderItems = new HashSet<>();
+        }
+        orderItems.add(orderItem);
+        orderItem.setProduct(this);
+    }
+
+    public void removeOrderItem(OrderItem orderItem) {
+        if (orderItems != null) {
+            orderItems.remove(orderItem);
+            orderItem.setProduct(null);
+        }
+    }
+
+    public void addInvoiceItem(InvoiceItem invoiceItem) {
+        if (invoiceItems == null) {
+            invoiceItems = new HashSet<>();
+        }
+        invoiceItems.add(invoiceItem);
+        invoiceItem.setProduct(this);
+    }
+
+    public void removeInvoiceItem(InvoiceItem invoiceItem) {
+        if (invoiceItems != null) {
+            invoiceItems.remove(invoiceItem);
+            invoiceItem.setProduct(null);
+        }
+    }
+
+    public void addStock(Stock stock) {
+        if (stocks == null) {
+            stocks = new HashSet<>();
+        }
+        stocks.add(stock);
+        stock.setProduct(this);
+    }
+
+    public void removeStock(Stock stock) {
+        if (stocks != null) {
+            stocks.remove(stock);
+            stock.setProduct(null);
+        }
+    }
+
+    public void setSupplier(Supplier supplier) {
+        this.supplier = supplier;
+        if (supplier != null && !supplier.getProducts().contains(this)) {
+            supplier.getProducts().add(this);
+        }
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+        if (category != null && !category.getProducts().contains(this)) {
+            category.getProducts().add(this);
+        }
+    }
+
+    public void setUnit(Unit unit) {
+        this.unit = unit;
+        if (unit != null && !unit.getProducts().contains(this)) {
+            unit.getProducts().add(this);
+        }
+    }
+
     // Validation method
     public boolean isValid() {
         return name != null && !name.trim().isEmpty() &&
                 code != null && !code.trim().isEmpty() &&
                 category != null &&
                 unit != null;
+    }
+
+    // Additional business methods
+    public BigDecimal getProfitMargin() {
+        if (purchasePrice == null || salePrice == null) {
+            return BigDecimal.ZERO;
+        }
+        return salePrice.subtract(purchasePrice);
+    }
+
+    public BigDecimal getProfitMarginPercentage() {
+        if (purchasePrice == null || salePrice == null || purchasePrice.compareTo(BigDecimal.ZERO) == 0) {
+            return BigDecimal.ZERO;
+        }
+        return getProfitMargin()
+                .divide(purchasePrice, 4, BigDecimal.ROUND_HALF_UP)
+                .multiply(BigDecimal.valueOf(100));
+    }
+
+    public BigDecimal getTotalStockValue() {
+        if (purchasePrice == null || currentStock == null) {
+            return BigDecimal.ZERO;
+        }
+        return purchasePrice.multiply(currentStock);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Product)) return false;
+        Product product = (Product) o;
+        return id != null && id.equals(product.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
     }
 
     @Override

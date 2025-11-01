@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.segular.entities.core.Country;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -25,7 +26,7 @@ public class Currency {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id ;
+    private Long  id ;
 
     @Column(length = 3 ,nullable = false, unique = true)
     private String code ;
@@ -52,11 +53,13 @@ public class Currency {
 
     @OneToMany(mappedBy = "currency", fetch = FetchType.LAZY)
     @Builder.Default
+    @JsonIgnore
     private Set<Country> countries = new HashSet<>();
 
     @Column(name = "updated_at")
     @Builder.Default
     private LocalDateTime updatedAt = LocalDateTime.now();
+
 
 
 }
